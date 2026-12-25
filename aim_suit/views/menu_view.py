@@ -2,9 +2,14 @@ import arcade
 
 from aim_suit import assets, constants
 from aim_suit.ui.menu_button import MenuButton
+from aim_suit.ui.parallax import Parallax
 
 BACKGROUND_SCALE = 1.03
 MARK_PAD = 32
+FAR_DEPTH = (5.0, 3.0)
+DOTS_DEPTH = (10.0, 6.0)
+MARK_DEPTH = (18.0, 11.0)
+TITLE_DEPTH = (8.0, 5.0)
 
 
 class MenuView(arcade.View):
@@ -12,6 +17,9 @@ class MenuView(arcade.View):
         super().__init__(window)
         self.time = 0.0
         self.selected = 0
+        self.parallax = Parallax()
+        self.parallax.reset(
+            constants.DESIGN_WIDTH / 2, constants.DESIGN_HEIGHT / 2)
         self.background = assets.Picture('menu_bg.png')
         self.dots = assets.Picture('menu_dots.png')
         self.mark = assets.Picture('menu_mark.png')
@@ -36,11 +44,13 @@ class MenuView(arcade.View):
             'SUIT', 96, 406, constants.RED, font_size=132,
             font_name=constants.FONT, bold=True)
         self.caption = arcade.Text(
-            'ТРЕНАЖЁР РЕАКЦИИ // ПРОТОКОЛ СТАЖЁРА', 100, 372,
+            'ТРЕНАЖЁР РЕАКЦИИ', 100, 372,
             constants.GRAY, font_size=14, font_name=constants.MONO)
         self.title_texts = (
             self.title_shadow, self.title_top, self.title_bottom_shadow,
             self.title_bottom, self.caption)
+        self.title_base = [
+            (text.x, text.y) for text in self.title_texts]
         self.sector = arcade.Text(
             'СЕКТОР 07', width - 300, 648, constants.RED,
             font_size=13, font_name=constants.MONO, bold=True)
@@ -58,9 +68,13 @@ class MenuView(arcade.View):
     def on_show_view(self):
         self.time = 0.0
         self.selected = 0
+        self.parallax.reset(
+            constants.DESIGN_WIDTH / 2, constants.DESIGN_HEIGHT / 2)
 
     def on_update(self, delta_time):
         self.time += delta_time
+        self.parallax.update(
+            delta_time, constants.DESIGN_WIDTH, constants.DESIGN_HEIGHT)
 
     def on_draw(self):
         self.window.camera.use()
@@ -77,16 +91,26 @@ class MenuView(arcade.View):
         height = constants.DESIGN_HEIGHT
         center_x = width / 2
         center_y = height / 2
+        far_x, far_y = self.parallax.offset(FAR_DEPTH)
+        dots_x, dots_y = self.parallax.offset(DOTS_DEPTH)
+        mark_x, mark_y = self.parallax.offset(MARK_DEPTH)
         self.background.draw(
-            center_x, center_y, width * BACKGROUND_SCALE,
-            height * BACKGROUND_SCALE)
-        self.dots.draw(center_x, center_y, width, height)
+            center_x + far_x, center_y + far_y,
+            width * BACKGROUND_SCALE, height * BACKGROUND_SCALE)
+        self.dots.draw(
+            center_x + dots_x, center_y + dots_y, width, height)
         self.mark.draw(
-            center_x, center_y, width + MARK_PAD * 2, height + MARK_PAD * 2)
+            center_x + mark_x, center_y + mark_y,
+            width + MARK_PAD * 2, height + MARK_PAD * 2)
 
     def draw_title(self):
-        self.title_bar.draw(311, 383.5, 434, 27)
-        for text in self.title_texts:
+        offset_x, offset_y = self.parallax.offset(TITLE_DEPTH)
+        self.title_bar.draw(
+            311 + offset_x, 383.5 + offset_y, 434, 27)
+        for text, (base_x, base_y) in zip(
+                self.title_texts, self.title_base):
+            text.x = base_x + offset_x
+            text.y = base_y + offset_y
             text.draw()
 
     def draw_info(self):
@@ -113,6 +137,7 @@ class MenuView(arcade.View):
 
     def on_mouse_motion(self, x, y, dx, dy):
         x, y = self.window.to_design(x, y)
+        self.parallax.track(x, y)
         for index, button in enumerate(self.buttons):
             if button.contains(x, y):
                 self.selected = index
